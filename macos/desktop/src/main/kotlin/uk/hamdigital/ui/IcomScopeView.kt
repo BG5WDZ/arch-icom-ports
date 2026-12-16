@@ -52,7 +52,7 @@ private fun ScopeChip(label: String, onClick: (() -> Unit)?) {
         shape = ArchPillShape,
         color = Color.White.copy(alpha = if (onClick != null) 0.07f else 0.035f),
         modifier = if (onClick != null) Modifier.clickable { onClick() } else Modifier,
-    ) { uk.hamdigital.ui.Text(label, color = if (onClick != null) Pal.Text2 else Pal.Dim, fontSize = 8.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) }
+    ) { uk.hamdigital.ui.Text(label, color = if (onClick != null) Pal.Text2 else Pal.Dim, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) }
 }
 
 @Composable
@@ -77,7 +77,7 @@ private fun ScopePill(label: String, onClick: (() -> Unit)?, highlighted: Boolea
             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
 }
@@ -92,11 +92,11 @@ private fun ScopeMetricChip(label: String, onClick: (() -> Unit)?) {
         uk.hamdigital.ui.Text(
             label,
             color = if (onClick != null) Pal.Text2 else Pal.Dim,
-            fontSize = 9.sp,
+            fontSize = 10.sp,
             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.padding(horizontal = 3.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
         )
     }
 }
@@ -121,19 +121,19 @@ private fun ScopeHeader(
     onLockClick: (() -> Unit)?,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ScopePill(spanText.replace(" ", ""), onSpanClick, accent = true)
-        if (speedText.isNotBlank()) ScopePill(speedText.replace(" ", ""), onSpeedClick)
-        ScopePill(if (tuneLocked) "已锁" else "锁", onLockClick, highlighted = tuneLocked)
-        if (rfGainText != null) ScopeMetricChip("RF" + rfGainText, onRfGainClick)
-        if (powerText != null) ScopeMetricChip("PWR" + powerText, onPowerClick)
-        if (squelchText != null) ScopeMetricChip("SQL" + squelchText, onSquelchClick)
+        ScopePill(spanText, onSpanClick, accent = true)
+        if (speedText.isNotBlank()) ScopePill(speedText, onSpeedClick)
+        ScopePill(lockText ?: if (tuneLocked) "已锁" else "锁", onLockClick, highlighted = tuneLocked)
+        if (rfGainText != null) ScopeMetricChip("RF $rfGainText", onRfGainClick)
+        if (powerText != null) ScopeMetricChip("PWR $powerText", onPowerClick)
+        if (squelchText != null) ScopeMetricChip("SQL $squelchText", onSquelchClick)
         Spacer(Modifier.weight(1f))
-        uk.hamdigital.ui.Text("${fps}fps", color = Pal.Muted, fontSize = 9.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
-        ScopePill("刷" + refreshFps, onRefreshClick)
+        uk.hamdigital.ui.Text("$fps FPS", color = Pal.Muted, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, softWrap = false)
+        ScopePill("刷新 $refreshFps", onRefreshClick)
     }
 }
 
@@ -279,6 +279,7 @@ fun IcomScopePanel(
             onRefreshClick = onRefreshClick,
             onLockClick = onLockClick,
         )
+        if (showHeader) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
         Box(
             Modifier.fillMaxWidth().weight(1f).then(
                 if (enabled && !tuneLocked && latestTap != null) Modifier.pointerInput(Unit) {

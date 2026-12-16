@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,19 +60,19 @@ import androidx.compose.ui.unit.sp
 
 /** Semantic colors. Existing names are kept so every feature screen inherits the redesign at once. */
 object Pal {
-    val Bg = Color(0xFF05070B)
-    val Canvas = Color(0xFF000000)
-    val Surface1 = Color(0xFF111318)
-    val Surface2 = Color(0xFF1C1F25)
-    val Surface3 = Color(0xFF2C3038)
-    val Glass = Color(0xCC1A1D23)
-    val GlassStrong = Color(0xF21A1D23)
+    val Bg = Color(0xFF070A0F)
+    val Canvas = Color(0xFF04060A)
+    val Surface1 = Color(0xFF10141C)
+    val Surface2 = Color(0xFF161C27)
+    val Surface3 = Color(0xFF212A3A)
+    val Glass = Color(0xCC11151D)
+    val GlassStrong = Color(0xF210141C)
     val Tert = Surface1
     val Elevated = Surface2
-    val Separator = Color(0x33FFFFFF)
-    val Border = Color(0x2EFFFFFF)
-    val Accent = Color(0xFF0A84FF)
-    val AccentPressed = Color(0xFF0066CC)
+    val Separator = Color(0x14FFFFFF)
+    val Border = Color(0x24FFFFFF)
+    val Accent = Color(0xFF2E90FA)
+    val AccentPressed = Color(0xFF1B6FD1)
     val Cyan = Color(0xFF64D2FF)
     val IcomBlue = Color(0xFF2478A8)
     val IcomBlueBright = Color(0xFF35A8E0)
@@ -79,20 +80,20 @@ object Pal {
     val Sky = Color(0xFF5AC8FA)
     val Indigo = Color(0xFF5E5CE6)
     val Purple = Color(0xFFBF5AF2)
-    val Text = Color(0xFFFFFFFF)
-    val Text2 = Color(0xFFD1D1D6)
-    val Muted = Color(0xFF8E8E93)
-    val Dim = Color(0xFF636366)
-    val Amber = Color(0xFFFF9F0A)
+    val Text = Color(0xFFF2F6FC)
+    val Text2 = Color(0xFFCBD5E1)
+    val Muted = Color(0xFF8892A4)
+    val Dim = Color(0xFF5F6B7E)
+    val Amber = Color(0xFFFFB020)
     val Green = Color(0xFF30D158)
-    val Red = Color(0xFFFF453A)
+    val Red = Color(0xFFFF5A52)
     val Heat = listOf(Color(0xFF3A1114), Color(0xFFA82924), Color(0xFFFF6B35), Color(0xFFFFD60A), Color(0xFF9BE564), Color(0xFF30D158))
     fun heat(pct: Int): Color = Heat[when { pct >= 80 -> 5; pct >= 60 -> 4; pct >= 40 -> 3; pct >= 20 -> 2; pct >= 10 -> 1; else -> 0 }]
 }
 
-val ArchCardShape = RoundedCornerShape(24.dp)
-val ArchPanelShape = RoundedCornerShape(20.dp)
-val ArchControlShape = RoundedCornerShape(14.dp)
+val ArchCardShape = RoundedCornerShape(18.dp)
+val ArchPanelShape = RoundedCornerShape(16.dp)
+val ArchControlShape = RoundedCornerShape(12.dp)
 val ArchPillShape = CircleShape
 
 /** Orbitron Bold is reserved for the ARCH wordmark and large technical numerals (bundled under resources/font). */
@@ -152,7 +153,7 @@ fun ArchCard(
         modifier = modifier,
         shape = ArchCardShape,
         color = color,
-        border = BorderStroke(1.dp, Pal.Separator),
+        border = BorderStroke(1.dp, Color(0x1FFFFFFF)),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
@@ -162,8 +163,19 @@ fun ArchCard(
 
 @Composable
 fun ArchSectionHeader(title: String, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().padding(start = 4.dp, end = 2.dp, top = 16.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        uk.hamdigital.ui.Text(title, color = Pal.Text2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp)
+    Row(modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        uk.hamdigital.ui.Text(title, color = Pal.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
+        Spacer(Modifier.weight(1f))
+        trailing?.invoke(this)
+    }
+}
+
+/** Desktop card heading: small cyan-tinted label with an optional trailing action. */
+@Composable
+fun CardHeading(title: String, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
+    Row(modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(3.dp, 12.dp).clip(RoundedCornerShape(2.dp)).background(Pal.Accent))
+        uk.hamdigital.ui.Text(title, color = Pal.Text2, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp, modifier = Modifier.padding(start = 8.dp))
         Spacer(Modifier.weight(1f))
         trailing?.invoke(this)
     }
@@ -172,13 +184,14 @@ fun ArchSectionHeader(title: String, modifier: Modifier = Modifier, trailing: (@
 @Composable
 fun ArchNavAction(text: String, onClick: () -> Unit) {
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-        ArchPressable(onClick, Modifier.heightIn(min = 34.dp), contentAlignment = Alignment.Center) {
+        ArchPressable(onClick, Modifier.heightIn(min = 32.dp), contentAlignment = Alignment.Center) {
             Box(
                 Modifier
                     .clip(ArchPillShape)
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .padding(horizontal = 9.dp, vertical = 6.dp),
-            ) { uk.hamdigital.ui.Text(text, color = Pal.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), ArchPillShape)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) { uk.hamdigital.ui.Text(text, color = Pal.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium) }
         }
     }
 }

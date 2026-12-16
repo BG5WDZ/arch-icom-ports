@@ -37,16 +37,17 @@ class MainViewModel(private val store: SettingsStore, private val holdScreen: Bo
     )
 
     init {
+        // Follow login/logout transitions only, so the sidebar's page choice is never fought by polling.
         if (!holdScreen) scope.launch {
+            var wasAuthenticated = uk.hamdigital.rig.IcomNet.loginState.value
             while (true) {
                 val authenticated = uk.hamdigital.rig.IcomNet.loginState.value
-                if (screen.value == Screen.Connect && authenticated) {
-                    screen.value = Screen.Control
-                } else if (screen.value == Screen.Control && !authenticated &&
-                    !uk.hamdigital.rig.IcomNet.hasActiveTarget()) {
-                    screen.value = Screen.Connect
+                if (authenticated != wasAuthenticated) {
+                    if (authenticated && screen.value == Screen.Connect) screen.value = Screen.Control
+                    if (!authenticated && screen.value == Screen.Control) screen.value = Screen.Connect
+                    wasAuthenticated = authenticated
                 }
-                kotlinx.coroutines.delay(500)
+                kotlinx.coroutines.delay(300)
             }
         }
         scope.launch {

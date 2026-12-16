@@ -24,6 +24,9 @@
 - 直连 IC-705 / IC-7300MK2 / IC-9700 及 RS-BA1 网关机型等（沿用原版 LAN/UDP 协议层 `IcomNet` / `icom/*.java`），
   支持多电台档案与自动连接；控制台提供频率/VFO A/B、模式/滤波、S 表与各电平表、PTT、RF 增益/SQL/功率、
   AGC/NB/NR/ATT/PRE、ATU、中继哑音、频道存储、卫星模式等 CI-V 控制。
+- **桌面化界面布局**：持久 macOS 风格侧栏（电台状态/延迟、分组导航、未听语音角标）与统一桌面页头；
+  连接页双栏（已保存电台 + 登录），控制台双栏仪表盘（频谱主卡、VFO A/B 卡片、电平、PTT、波段 + 右侧功能/信道轨），
+  设置双栏分类导航，语音记录居中聊天列，日志与指南居中阅读栏；窗口默认 1360×880（最小 1100×700）。
 - **SDR 风格频谱/瀑布**：平滑轨迹 + 渐变填充 + 辉光、峰值保持、相对 dB 网格、对齐 MHz 频率刻度、
   4 套调色板（经典/Turbo/绿色/紫色）、平滑档位（关/低/中/高）。
 - **语音记录（微信式聊天界面）**：电台接收音频自动按语音/静音分段录为 16 kHz WAV；
@@ -47,6 +50,16 @@
 ![语音记录](docs/screenshots/voice-records.png)
 
 ![频谱与瀑布](docs/screenshots/spectrum.png)
+
+### macOS 桌面化界面截图
+
+![连接电台](docs/screenshots/macos-connect.png)
+
+![控制台](docs/screenshots/macos-control.png)
+
+![语音记录](docs/screenshots/macos-voice-records.png)
+
+![设置](docs/screenshots/macos-settings.png)
 
 ## 构建
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -313,151 +315,198 @@ fun ConnectScreen(vm: MainViewModel) {
         },
     )
 
-    Box(
-        Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0B111A), Pal.Bg, Color(0xFF020305)))),
-        contentAlignment = Alignment.Center,
+    val connected = rig.link == RigState.Link.CONNECTED
+    ModeFrame(
+        title = "连接电台",
+        onBack = { vm.back() },
+        showBack = false,
+        subtitle = "选择已保存的电台，或填写电台网络地址与账号信息",
+        titleBadge = if (connected) "已连接" else null,
+        actions = {
+            if (connected) ArchNavAction("进入控制台") { vm.show(Screen.Control) }
+        },
     ) {
-        Column(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    uk.hamdigital.ui.Text("ARCH-ICOM", color = Pal.Text, fontFamily = OrbitronFamily, fontWeight = FontWeight.Bold, fontSize = 25.sp, letterSpacing = (-0.4).sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    uk.hamdigital.ui.Text("ICOM 电台直连控制台", color = Pal.Cyan, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
-                }
-                ArchNavAction("设置") { vm.show(Screen.SettingsPage) }
-            }
-            Spacer(Modifier.height(22.dp))
-            uk.hamdigital.ui.Text("连接电台", color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.6).sp)
-            uk.hamdigital.ui.Text("选择已保存的电台，或输入网络地址和账户信息。", color = Pal.Muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 5.dp, bottom = 14.dp))
-            ArchCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    uk.hamdigital.ui.Text("设备与登录信息", color = Pal.Text2, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        DeviceModelField(modelId, !busy && !IcomNet.hasActiveTarget(), Modifier.weight(1f)) { id ->
-                            modelId = id
-                            vm.updateSettings { it.copy(rigModel = id) }
-                            Ic705.configureModel(id, saved.civAddr)
-                        }
-                        if (RigModels.requiresGateway(modelId)) CompactField(
-                            gatewayCom,
-                            { gatewayCom = it.filter(Char::isDigit).take(3) },
-                            "网关 COM 口",
-                            Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        )
-                    }
-                    if (modelId == RigModels.AUTO) uk.hamdigital.ui.Text(
-                        "需要网关的 USB 机型请在“设备型号”中手动选择。",
-                        color = Pal.Amber,
-                        fontSize = 10.sp,
-                        lineHeight = 15.sp,
-                    )
-                    Box(Modifier.fillMaxWidth()) {
-                        CompactField(address, {
-                            address = it.trim()
-                            if (active != null && (active?.address != address || active?.user != user)) {
-                                active = null
-                                selectedProfileId = null
-                            }
-                        }, "地址 / IP 或域名", Modifier.fillMaxWidth(), trailing = {
-                            ArchPressable(
-                                onClick = { profileMenu = true },
-                                enabled = profiles.isNotEmpty() && !busy,
-                                modifier = Modifier.height(36.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Box(
-                                    Modifier.clip(ArchControlShape)
-                                        .background(if (profiles.isEmpty() || busy) Pal.Surface1 else Pal.Accent.copy(alpha = 0.22f))
-                                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) { uk.hamdigital.ui.Text("选择", color = if (profiles.isEmpty() || busy) Pal.Dim else Pal.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
-                            }
+        Row(Modifier.fillMaxSize().padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // ---- Left column: saved radios + connection status + advice ----
+            Column(
+                Modifier.width(330.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ArchCard(Modifier.fillMaxWidth()) {
+                    Column {
+                        CardHeading("已保存的电台", trailing = {
+                            if (profiles.isNotEmpty()) uk.hamdigital.ui.Text("${profiles.size}", color = Pal.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                         })
-                        DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
-                            profiles.forEach { profile ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            uk.hamdigital.ui.Text(profile.displayName(), color = Pal.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                            uk.hamdigital.ui.Text(RigModels.displayName(profile.model) + " · " + profile.address, color = Pal.Muted, fontSize = 10.sp)
+                        if (profiles.isEmpty()) {
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.03f)).padding(16.dp)) {
+                                uk.hamdigital.ui.Text("还没有保存的电台", color = Pal.Text2, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                uk.hamdigital.ui.Text("在右侧填写地址和账号，登录成功后会自动保存为电台档案。", color = Pal.Muted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp))
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                profiles.forEach { profile ->
+                                    val selected = active?.id == profile.id
+                                    val fixedGateway = RigModels.requiresGateway(profile.model)
+                                    Column(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                            .background(if (selected) Pal.Accent.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.03f))
+                                            .border(1.dp, if (selected) Pal.Accent.copy(alpha = 0.40f) else Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
+                                            .clickable(enabled = !busy) { chooseProfile(profile) }
+                                            .padding(horizontal = 11.dp, vertical = 10.dp),
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.size(7.dp).clip(CircleShape).background(if (selected) Pal.Cyan else Pal.Dim))
+                                            uk.hamdigital.ui.Text(profile.displayName(), color = if (selected) Pal.Text else Pal.Text2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 8.dp).weight(1f))
+                                            if (selected) uk.hamdigital.ui.Text("当前", color = Pal.Cyan, fontSize = 10.sp, fontWeight = FontWeight.Medium)
                                         }
-                                    },
-                                    onClick = { chooseProfile(profile) },
-                                )
+                                        uk.hamdigital.ui.Text(RigModels.displayName(profile.model) + " · " + profile.address, color = Pal.Muted, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp, start = 15.dp))
+                                        uk.hamdigital.ui.Text(
+                                            if (fixedGateway) "网关 COM ${profile.gatewayComPort} · 端口 50001/50002/50003"
+                                            else "控制 ${profile.controlPort} · 串口 ${profile.serialPort} · 音频 ${profile.audioPort}",
+                                            color = Pal.Dim, fontSize = 10.sp, fontFamily = FontFamily.Monospace, maxLines = 1, modifier = Modifier.padding(top = 2.dp, start = 15.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CompactField(user, { user = it }, "用户名", Modifier.weight(1f))
-                        CompactField(password, { password = it }, "密码", Modifier.weight(1f), password = true)
-                    }
-                    if (RigModels.requiresGateway(modelId)) {
-                        LoginToggle("默认端口", "网关固定使用 50001 / 50002 / 50003", true) { }
-                    } else {
-                        LoginToggle("默认端口", "50001 / 50002 / 50003", defaults) { defaults = it }
-                    }
-                    if (!defaults && !RigModels.requiresGateway(modelId)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            PortField("控制", control, { control = it }, Modifier.weight(1f))
-                            PortField("串口", serial, { serial = it }, Modifier.weight(1f))
-                            PortField("音频", audio, { audio = it }, Modifier.weight(1f))
+                }
+                ArchCard(Modifier.fillMaxWidth()) {
+                    Column {
+                        CardHeading("连接状态")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(when { connected -> Pal.Green; busy -> Pal.Amber; else -> Pal.Dim }))
+                            uk.hamdigital.ui.Text(if (connected) "已连接当前电台" else if (busy) "正在连接…" else "等待连接", color = if (connected) Pal.Green else Pal.Text2, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
                         }
+                        if (status.isNotBlank()) uk.hamdigital.ui.Text(status, color = Pal.Text2, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 7.dp))
                     }
-                    LoginToggle("开机自动连接", "启动 APP 后自动连接上次使用的电台", autoConnect) { enabled ->
-                        autoConnect = enabled
-                        vm.updateSettings { it.copy(autoConnect = enabled) }
+                }
+                ArchCard(Modifier.fillMaxWidth()) {
+                    Column {
+                        CardHeading("安全连接提示")
+                        uk.hamdigital.ui.Text("直连 UDP 协议本身不提供 TLS/DTLS 加密。不要把 50001–50003 裸露在公网；外网访问请使用 WireGuard、Tailscale 等受保护网络。", color = Pal.Muted, fontSize = 11.sp, lineHeight = 17.sp)
                     }
-                    if (active != null) uk.hamdigital.ui.Text("已保存电台 · 凭据已安全保存", color = Pal.Green, fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                    if (error.isNotEmpty()) uk.hamdigital.ui.Text(error, color = Pal.Red, fontSize = 12.sp, lineHeight = 17.sp)
-                    if (busy) uk.hamdigital.ui.Text(
-                        if (!powerWaitExpired) "正在软开机，请等待约 10 秒，不要反复按开机键。"
-                        else "正在建立远程会话；旧会话释放后会自动重试。",
-                        color = if (powerWaitExpired) Pal.Text2 else Pal.Cyan,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                    )
-                    ArchPressable(onClick = { connect(wake = true) }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(54.dp), contentAlignment = Alignment.Center) {
-                        Box(
-                            Modifier.fillMaxSize().clip(ArchControlShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            if (busy) Pal.Accent.copy(alpha = 0.35f) else Pal.Accent,
-                                            if (busy) Pal.Accent.copy(alpha = 0.16f) else Pal.Cyan,
+                }
+            }
+
+            // ---- Right column: login form ----
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                ArchCard(Modifier.widthIn(max = 680.dp).fillMaxWidth(), contentPadding = PaddingValues(18.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CardHeading("设备与登录信息")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            DeviceModelField(modelId, !busy && !IcomNet.hasActiveTarget(), Modifier.weight(1f)) { id ->
+                                modelId = id
+                                vm.updateSettings { it.copy(rigModel = id) }
+                                Ic705.configureModel(id, saved.civAddr)
+                            }
+                            if (RigModels.requiresGateway(modelId)) CompactField(
+                                gatewayCom,
+                                { gatewayCom = it.filter(Char::isDigit).take(3) },
+                                "网关 COM 口",
+                                Modifier.weight(1f),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            )
+                        }
+                        if (modelId == RigModels.AUTO) uk.hamdigital.ui.Text(
+                            "需要网关的 USB 机型请在“设备型号”中手动选择。",
+                            color = Pal.Amber, fontSize = 11.sp, lineHeight = 16.sp,
+                        )
+                        Box(Modifier.fillMaxWidth()) {
+                            CompactField(address, {
+                                address = it.trim()
+                                if (active != null && (active?.address != address || active?.user != user)) {
+                                    active = null
+                                    selectedProfileId = null
+                                }
+                            }, "地址 / IP 或域名", Modifier.fillMaxWidth(), trailing = {
+                                ArchPressable(
+                                    onClick = { profileMenu = true },
+                                    enabled = profiles.isNotEmpty() && !busy,
+                                    modifier = Modifier.height(36.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        Modifier.clip(ArchControlShape)
+                                            .background(if (profiles.isEmpty() || busy) Pal.Surface1 else Pal.Accent.copy(alpha = 0.22f))
+                                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) { uk.hamdigital.ui.Text("选择", color = if (profiles.isEmpty() || busy) Pal.Dim else Pal.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                                }
+                            })
+                            DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
+                                profiles.forEach { profile ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                uk.hamdigital.ui.Text(profile.displayName(), color = Pal.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                                uk.hamdigital.ui.Text(RigModels.displayName(profile.model) + " · " + profile.address, color = Pal.Muted, fontSize = 10.sp)
+                                            }
+                                        },
+                                        onClick = { chooseProfile(profile) },
+                                    )
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CompactField(user, { user = it }, "用户名", Modifier.weight(1f))
+                            CompactField(password, { password = it }, "密码", Modifier.weight(1f), password = true)
+                        }
+                        if (RigModels.requiresGateway(modelId)) {
+                            LoginToggle("默认端口", "网关固定使用 50001 / 50002 / 50003", true) { }
+                        } else {
+                            LoginToggle("默认端口", "50001 / 50002 / 50003", defaults) { defaults = it }
+                        }
+                        if (!defaults && !RigModels.requiresGateway(modelId)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PortField("控制", control, { control = it }, Modifier.weight(1f))
+                                PortField("串口", serial, { serial = it }, Modifier.weight(1f))
+                                PortField("音频", audio, { audio = it }, Modifier.weight(1f))
+                            }
+                        }
+                        LoginToggle("开机自动连接", "启动 APP 后自动连接上次使用的电台", autoConnect) { enabled ->
+                            autoConnect = enabled
+                            vm.updateSettings { it.copy(autoConnect = enabled) }
+                        }
+                        if (active != null) uk.hamdigital.ui.Text("已保存电台 · 凭据已安全保存", color = Pal.Green, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        if (error.isNotEmpty()) uk.hamdigital.ui.Text(error, color = Pal.Red, fontSize = 12.sp, lineHeight = 17.sp)
+                        if (busy) uk.hamdigital.ui.Text(
+                            if (!powerWaitExpired) "正在软开机，请等待约 10 秒，不要反复按开机键。"
+                            else "正在建立远程会话；旧会话释放后会自动重试。",
+                            color = if (powerWaitExpired) Pal.Text2 else Pal.Cyan,
+                            fontSize = 12.sp, lineHeight = 17.sp,
+                        )
+                        ArchPressable(onClick = { connect(wake = true) }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier.fillMaxSize().clip(ArchControlShape)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                if (busy) Pal.Accent.copy(alpha = 0.35f) else Pal.Accent,
+                                                if (busy) Pal.Accent.copy(alpha = 0.16f) else Color(0xFF4FC3FF),
+                                            ),
                                         ),
                                     ),
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) { uk.hamdigital.ui.Text(if (busy && !powerWaitExpired) "请等待约 10 秒，正在开机…" else if (busy) "正在连接或等待旧会话释放…" else "登录并开机", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
-                    }
-                    if (busy) {
-                        ArchPressable(onClick = {
-                            IcomNet.disconnect()
-                            vm.updateSettings { it.copy(audio = AudioChoice.WIFI) }
-                            busy = false
-                            pendingProfile = null
-                            pendingGeneration = 0L
-                            pendingSavedGeneration = 0L
-                            error = "已取消连接，请检查地址、端口和 VPN 后重新登录"
-                        }, modifier = Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
-                            uk.hamdigital.ui.Text("取消连接", color = Pal.Amber, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                contentAlignment = Alignment.Center,
+                            ) { uk.hamdigital.ui.Text(if (busy && !powerWaitExpired) "请等待约 10 秒，正在开机…" else if (busy) "正在连接或等待旧会话释放…" else "登录并开机", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+                        }
+                        if (busy) {
+                            ArchPressable(onClick = {
+                                IcomNet.disconnect()
+                                vm.updateSettings { it.copy(audio = AudioChoice.WIFI) }
+                                busy = false
+                                pendingProfile = null
+                                pendingGeneration = 0L
+                                pendingSavedGeneration = 0L
+                                error = "已取消连接，请检查地址、端口和 VPN 后重新登录"
+                            }, modifier = Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.Center) {
+                                uk.hamdigital.ui.Text("取消连接", color = Pal.Amber, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            }
                         }
                     }
                 }
-            }
-            if (status.isNotBlank()) {
-                ArchCard(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp), color = Pal.Surface2) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(7.dp).clip(CircleShape).background(if (status.contains("成功") || status.contains("已连接")) Pal.Green else Pal.Amber))
-                        uk.hamdigital.ui.Text(status, color = Pal.Text2, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
+                Spacer(Modifier.height(12.dp))
+                uk.hamdigital.ui.Text("提示：登录成功后会保存地址与密码（macOS 钥匙串加密）。也可以在侧栏的「设置 → 电台连接」中管理电台档案。", color = Pal.Dim, fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.widthIn(max = 680.dp).padding(horizontal = 2.dp))
             }
         }
     }

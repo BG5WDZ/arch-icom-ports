@@ -76,7 +76,7 @@ fun SettingsScreen(vm: MainViewModel) {
     val loggedIn by IcomNet.loginState.collectAsState()
     val authAcceptedGeneration by IcomNet.authAcceptedGeneration.collectAsState()
     val authenticatedGeneration by IcomNet.authenticatedGeneration.collectAsState()
-    var section by rememberSaveable { mutableStateOf<String?>(null) }
+    var section by rememberSaveable { mutableStateOf(CONNECTION) }
     var call by rememberSaveable { mutableStateOf(s.callsign) }
     var loc by rememberSaveable { mutableStateOf(s.locator) }
     var profiles by remember { mutableStateOf(emptyList<RadioProfile>()) }
@@ -233,171 +233,187 @@ fun SettingsScreen(vm: MainViewModel) {
         dismissButton = { TextButton({ exitAsk = false }) { uk.hamdigital.ui.Text("取消") } },
     )
 
-    val title = when (section) {
-        CONNECTION -> "电台连接"
-        STATION -> "我的台站"
-        AUDIO -> "音频与发射"
-        DISPLAY -> "显示与频谱"
-        FIRMWARE -> "固件兼容"
-        UPDATE -> "检查更新"
-        ABOUT -> "关于与免责声明"
-        else -> "设置"
-    }
-    ModeFrame(title, { if (section == null) vm.back() else section = null }) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            if (section == null) {
-                SettingsHome(
-                    version = BuildConfigInfo.VERSION,
-                    connected = rig.link == RigState.Link.CONNECTED,
-                    callsign = s.callsign,
-                    address = address,
-                    modelName = RigModels.displayName(s.rigModel),
-                    refreshFps = s.scopeRefreshFps,
-                    logCount = logs.size,
-                    onSection = { section = it },
-                    onLog = { vm.show(Screen.Log) },
-                    onExit = { exitAsk = true },
-                )
-            } else when (section) {
-                CONNECTION -> ConnectionSection(
-                    s = s, profiles = profiles, active = active, address = address, user = user,
-                    modelId = s.rigModel,
-                    password = password, defaults = defaults, control = control, serial = serial, audio = audio,
-                    gatewayCom = gatewayCom,
-                    net = net, connected = rig.link == RigState.Link.CONNECTED,
-                    onModel = { id ->
-                        if (rig.link != RigState.Link.CONNECTED) {
-                            vm.updateSettings { old -> old.copy(rigModel = id) }
-                            Ic705.configureModel(id, s.civAddr)
+    ModeFrame(
+        title = "设置",
+        onBack = { vm.back() },
+        showBack = false,
+        subtitle = "连接、台站、音频与界面偏好 · macOS 版",
+    ) {
+        Row(Modifier.fillMaxSize().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(
+                Modifier.width(232.dp).fillMaxHeight().clip(RoundedCornerShape(16.dp))
+                    .background(Color.White.copy(alpha = 0.025f))
+                    .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 10.dp, vertical = 12.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                SettingsNavLabel("电台与操作")
+                SidebarNavItem("电台连接", Icons.Filled.Wifi, section == CONNECTION) { section = CONNECTION }
+                SidebarNavItem("我的台站", Icons.Filled.Person, section == STATION) { section = STATION }
+                SidebarNavItem("音频与发射", Icons.AutoMirrored.Filled.VolumeUp, section == AUDIO) { section = AUDIO }
+                Spacer(Modifier.height(12.dp))
+                SettingsNavLabel("显示与设备")
+                SidebarNavItem("显示与频谱", Icons.Filled.Palette, section == DISPLAY) { section = DISPLAY }
+                SidebarNavItem("机型与固件", Icons.Filled.Memory, section == FIRMWARE) { section = FIRMWARE }
+                SidebarNavItem("检查更新", Icons.Filled.SystemUpdate, section == UPDATE) { section = UPDATE }
+                SidebarNavItem("关于与免责声明", Icons.Filled.Info, section == ABOUT) { section = ABOUT }
+                Spacer(Modifier.height(12.dp))
+                SettingsNavLabel("记录与账户")
+                SidebarNavItem("通联日志", Icons.AutoMirrored.Filled.ListAlt, false, badge = if (logs.isNotEmpty()) logs.size.toString() else null) { vm.show(Screen.Log) }
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
+                Spacer(Modifier.height(8.dp))
+                ArchPressable({ exitAsk = true }, Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).padding(horizontal = 9.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.width(3.dp).height(16.dp))
+                        Icon(Icons.AutoMirrored.Filled.Logout, null, tint = Pal.Red, modifier = Modifier.padding(start = 8.dp).size(17.dp))
+                        Column(Modifier.padding(start = 10.dp)) {
+                            uk.hamdigital.ui.Text("退出登录并清除密码", color = Pal.Red, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            uk.hamdigital.ui.Text("软关机或后台不会清除密码", color = Pal.Muted, fontSize = 9.sp, maxLines = 1, modifier = Modifier.padding(top = 1.dp))
                         }
-                    },
-                    onAddress = { address = it }, onUser = { user = it }, onPassword = { password = it },
-                    onDefaults = { defaults = it }, onControl = { control = it }, onSerial = { serial = it }, onAudio = { audio = it },
-                    onGatewayCom = { gatewayCom = it },
-                    onAutoConnect = { enabled -> vm.updateSettings { it.copy(autoConnect = enabled) } },
-                    onRenameProfile = { p ->
-                        renameProfile = p
-                        renameProfileName = p.displayName()
-                    },
-                    onUseProfile = { p ->
-                        active = p
-                        vm.updateSettings { p.applyTo(it) }
-                        Ic705.configureModel(p.model, s.civAddr)
-                        address = p.address; user = p.user; password = p.password
-                        defaults = p.useDefaultPorts; control = p.controlPort.toString(); serial = p.serialPort.toString(); audio = p.audioPort.toString()
-                        gatewayCom = p.gatewayComPort.toString()
-                        scope.launch {
-                            val loaded = withContext(Dispatchers.IO) {
-                                RadioProfiles.markActive(p.id)
-                                RadioProfiles.load() to RadioProfiles.active()
+                    }
+                }
+            }
+
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                key(section) {
+                    val scroll = rememberScrollState()
+                    val (headerTitle, headerSubtitle) = when (section) {
+                        CONNECTION -> "电台连接" to "电台地址、账号、端口与已保存的电台档案"
+                        STATION -> "我的台站" to "本台呼号和 Maidenhead 网格定位"
+                        AUDIO -> "音频与发射" to "本机麦克风选择、PTT 发射方式与发射音频电平"
+                        DISPLAY -> "显示与频谱" to "频谱调色板、峰值保持、平滑与刷新率"
+                        FIRMWARE -> "机型与固件" to "支持的 ICOM 机型范围、网关与固件兼容说明"
+                        UPDATE -> "检查更新" to "macOS 更新方式与数据保留位置"
+                        ABOUT -> "关于与免责声明" to "版本信息、作者、许可证与使用风险声明"
+                        else -> "设置" to ""
+                    }
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 4.dp, end = 22.dp, bottom = 28.dp),
+                    ) {
+                        Column(Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
+                            uk.hamdigital.ui.Text(headerTitle, color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            if (headerSubtitle.isNotBlank()) {
+                                uk.hamdigital.ui.Text(headerSubtitle, color = Pal.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
                             }
-                            profiles = loaded.first
-                            active = loaded.second
-                        }
-                    },
-                    onDeleteProfile = { p ->
-                        scope.launch {
-                            val deleted = withContext(Dispatchers.IO) { RadioProfiles.delete(p.id) }
-                            if (!deleted) {
-                                profileError = "电台档案删除失败。为避免数据损坏，现有档案未被修改。"
-                                return@launch
+                            when (section) {
+                                CONNECTION -> ConnectionSection(
+                                    s = s, profiles = profiles, active = active, address = address, user = user,
+                                    modelId = s.rigModel,
+                                    password = password, defaults = defaults, control = control, serial = serial, audio = audio,
+                                    gatewayCom = gatewayCom,
+                                    net = net, connected = rig.link == RigState.Link.CONNECTED,
+                                    onModel = { id ->
+                                        if (rig.link != RigState.Link.CONNECTED) {
+                                            vm.updateSettings { old -> old.copy(rigModel = id) }
+                                            Ic705.configureModel(id, s.civAddr)
+                                        }
+                                    },
+                                    onAddress = { address = it }, onUser = { user = it }, onPassword = { password = it },
+                                    onDefaults = { defaults = it }, onControl = { control = it }, onSerial = { serial = it }, onAudio = { audio = it },
+                                    onGatewayCom = { gatewayCom = it },
+                                    onAutoConnect = { enabled -> vm.updateSettings { it.copy(autoConnect = enabled) } },
+                                    onRenameProfile = { p ->
+                                        renameProfile = p
+                                        renameProfileName = p.displayName()
+                                    },
+                                    onUseProfile = { p ->
+                                        active = p
+                                        vm.updateSettings { p.applyTo(it) }
+                                        Ic705.configureModel(p.model, s.civAddr)
+                                        address = p.address; user = p.user; password = p.password
+                                        defaults = p.useDefaultPorts; control = p.controlPort.toString(); serial = p.serialPort.toString(); audio = p.audioPort.toString()
+                                        gatewayCom = p.gatewayComPort.toString()
+                                        scope.launch {
+                                            val loaded = withContext(Dispatchers.IO) {
+                                                RadioProfiles.markActive(p.id)
+                                                RadioProfiles.load() to RadioProfiles.active()
+                                            }
+                                            profiles = loaded.first
+                                            active = loaded.second
+                                        }
+                                    },
+                                    onDeleteProfile = { p ->
+                                        scope.launch {
+                                            val deleted = withContext(Dispatchers.IO) { RadioProfiles.delete(p.id) }
+                                            if (!deleted) {
+                                                profileError = "电台档案删除失败。为避免数据损坏，现有档案未被修改。"
+                                                return@launch
+                                            }
+                                            val loaded = withContext(Dispatchers.IO) {
+                                                RadioProfiles.load() to RadioProfiles.active()
+                                            }
+                                            profiles = loaded.first
+                                            active = loaded.second
+                                        }
+                                    },
+                                    onSaveProfile = { profileName = address.ifBlank { "电台" }; saveName = true },
+                                    onConnect = {
+                                        if (pendingGeneration > 0L || IcomNet.hasActiveTarget()) {
+                                            profileError = "已有电台连接任务正在进行，请等待完成或先断开。"
+                                            return@ConnectionSection
+                                        }
+                                        val gatewayModel = uk.hamdigital.core.RigModels.requiresGateway(s.rigModel)
+                                        val cp = if (gatewayModel || defaults) 50001 else control.toIntOrNull() ?: 0
+                                        val sp = if (gatewayModel || defaults) 50002 else serial.toIntOrNull() ?: 0
+                                        val ap = if (gatewayModel || defaults) 50003 else audio.toIntOrNull() ?: 0
+                                        val gatewayComValue = gatewayCom.toIntOrNull() ?: 0
+                                        val gatewayValid = !gatewayModel || gatewayComValue in 1..255
+                                        if (address.isNotBlank() && user.isNotBlank() && password.isNotBlank() && cp in 1..65535 && sp in 1..65535 && ap in 1..65535 && cp != sp && cp != ap && sp != ap && gatewayValid) {
+                                            vm.updateSettings { it.copy(rigModel = s.rigModel, wifiIp = address.trim(), wifiPort = cp, wifiCivPort = sp, wifiAudioPort = ap, gatewayComPort = if (gatewayValid) gatewayComValue else 3, useDefaultPorts = if (gatewayModel) true else defaults, wifiUser = user.trim(), audio = AudioChoice.WIFI) }
+                                            val old = profiles.firstOrNull { it.address == address.trim() && it.user == user.trim() }
+                                            val profile = (old ?: RadioProfile(name = address.trim(), address = address.trim(), user = user.trim(), password = password)).copy(
+                                                address = address.trim(), user = user.trim(), password = password, model = s.rigModel,
+                                                controlPort = cp, serialPort = sp, audioPort = ap,
+                                                gatewayComPort = gatewayCom.toIntOrNull()?.coerceIn(1, 255) ?: 3,
+                                                useDefaultPorts = if (gatewayModel) true else defaults,
+                                            )
+                                            pendingProfile = profile
+                                            val generation = IcomNet.connect(address.trim(), cp, user.trim(), password, if (defaults) -1 else sp, if (defaults) -1 else ap, powerOn = true, modelId = s.rigModel)
+                                            pendingGeneration = generation
+                                            if (generation <= 0L) {
+                                                pendingProfile = null
+                                                profileError = IcomNet.status.value.ifBlank { "无法启动连接任务" }
+                                            }
+                                        }
+                                    },
+                                    onDisconnect = {
+                                        pendingProfile = null
+                                        pendingGeneration = 0L
+                                        IcomNet.suppressAutoLogin()
+                                        uk.hamdigital.core.PttLock.lock()
+                                        IcomNet.disconnect {
+                                            vm.updateSettings { it.copy(audio = AudioChoice.WIFI, backgroundKeepAlive = false, backgroundAudio = false, floatingPtt = false) }
+                                        }
+                                    },
+                                )
+                                STATION -> StationSection(call, loc, onCall = {
+                                    call = it.uppercase().filter { c -> c.isLetterOrDigit() || c == '/' }.take(12)
+                                    vm.updateSettings { old -> old.copy(callsign = call) }
+                                }, onLoc = {
+                                    loc = it.filter(Char::isLetterOrDigit).take(6)
+                                    if (loc.isBlank() || LOCATOR.matches(loc)) vm.updateSettings { old -> old.copy(locator = loc) }
+                                })
+                                AUDIO -> AudioSection(vm, s)
+                                DISPLAY -> DisplaySection(vm, s)
+                                FIRMWARE -> FirmwareSection()
+                                UPDATE -> UpdateSection()
+                                ABOUT -> AboutSection()
                             }
-                            val loaded = withContext(Dispatchers.IO) {
-                                RadioProfiles.load() to RadioProfiles.active()
-                            }
-                            profiles = loaded.first
-                            active = loaded.second
                         }
-                    },
-                    onSaveProfile = { profileName = address.ifBlank { "电台" }; saveName = true },
-                    onConnect = {
-                        if (pendingGeneration > 0L || IcomNet.hasActiveTarget()) {
-                            profileError = "已有电台连接任务正在进行，请等待完成或先断开。"
-                            return@ConnectionSection
-                        }
-                        val gatewayModel = uk.hamdigital.core.RigModels.requiresGateway(s.rigModel)
-                        val cp = if (gatewayModel || defaults) 50001 else control.toIntOrNull() ?: 0
-                        val sp = if (gatewayModel || defaults) 50002 else serial.toIntOrNull() ?: 0
-                        val ap = if (gatewayModel || defaults) 50003 else audio.toIntOrNull() ?: 0
-                        val gatewayComValue = gatewayCom.toIntOrNull() ?: 0
-                        val gatewayValid = !gatewayModel || gatewayComValue in 1..255
-                        if (address.isNotBlank() && user.isNotBlank() && password.isNotBlank() && cp in 1..65535 && sp in 1..65535 && ap in 1..65535 && cp != sp && cp != ap && sp != ap && gatewayValid) {
-                            vm.updateSettings { it.copy(rigModel = s.rigModel, wifiIp = address.trim(), wifiPort = cp, wifiCivPort = sp, wifiAudioPort = ap, gatewayComPort = if (gatewayValid) gatewayComValue else 3, useDefaultPorts = if (gatewayModel) true else defaults, wifiUser = user.trim(), audio = AudioChoice.WIFI) }
-                            val old = profiles.firstOrNull { it.address == address.trim() && it.user == user.trim() }
-                            val profile = (old ?: RadioProfile(name = address.trim(), address = address.trim(), user = user.trim(), password = password)).copy(
-                                address = address.trim(), user = user.trim(), password = password, model = s.rigModel,
-                                controlPort = cp, serialPort = sp, audioPort = ap,
-                                gatewayComPort = gatewayCom.toIntOrNull()?.coerceIn(1, 255) ?: 3,
-                                useDefaultPorts = if (gatewayModel) true else defaults,
-                            )
-                            pendingProfile = profile
-                            val generation = IcomNet.connect(address.trim(), cp, user.trim(), password, if (defaults) -1 else sp, if (defaults) -1 else ap, powerOn = true, modelId = s.rigModel)
-                            pendingGeneration = generation
-                            if (generation <= 0L) {
-                                pendingProfile = null
-                                profileError = IcomNet.status.value.ifBlank { "无法启动连接任务" }
-                            }
-                        }
-                    },
-                    onDisconnect = {
-                        pendingProfile = null
-                        pendingGeneration = 0L
-                        IcomNet.suppressAutoLogin()
-                        uk.hamdigital.core.PttLock.lock()
-                        IcomNet.disconnect {
-                                    vm.updateSettings { it.copy(audio = AudioChoice.WIFI, backgroundKeepAlive = false, backgroundAudio = false, floatingPtt = false) }
-                        }
-                    },
-                )
-                STATION -> StationSection(call, loc, onCall = {
-                    call = it.uppercase().filter { c -> c.isLetterOrDigit() || c == '/' }.take(12)
-                    vm.updateSettings { old -> old.copy(callsign = call) }
-                }, onLoc = {
-                    loc = it.filter(Char::isLetterOrDigit).take(6)
-                    if (loc.isBlank() || LOCATOR.matches(loc)) vm.updateSettings { old -> old.copy(locator = loc) }
-                })
-                AUDIO -> AudioSection(vm, s)
-                DISPLAY -> DisplaySection(vm, s)
-                FIRMWARE -> FirmwareSection()
-                UPDATE -> UpdateSection()
-                ABOUT -> AboutSection()
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SettingsHome(
-    version: String,
-    connected: Boolean,
-    callsign: String,
-    address: String,
-    modelName: String,
-    refreshFps: Int,
-    logCount: Int,
-    onSection: (String) -> Unit,
-    onLog: () -> Unit,
-    onExit: () -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp)) {
-        uk.hamdigital.ui.Text("ARCH-ICOM  " + version, color = Pal.Cyan, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        uk.hamdigital.ui.Text(if (connected) "电台已连接 · " + address else "电台未连接 · " + address.ifBlank { "尚未保存地址" }, color = if (connected) Pal.Green else Pal.Muted, fontSize = 12.sp)
-    }
-    GroupTitle("电台与操作")
-    SettingsRow(Icons.Filled.Wifi, "电台连接", address.ifBlank { "IP、账号、端口与电台档案" }, Pal.Cyan) { onSection(CONNECTION) }
-    SettingsRow(Icons.Filled.Person, "我的台站", callsign.ifBlank { "呼号与网格" }, Pal.Amber) { onSection(STATION) }
-    SettingsRow(Icons.AutoMirrored.Filled.VolumeUp, "音频与发射", "电台网络直连 · 发射电平与 PTT 方式", Color(0xFF70D4B4)) { onSection(AUDIO) }
-    SettingsRow(Icons.Filled.Palette, "显示与频谱", "刷新率 $refreshFps FPS", Color(0xFF65AFFF)) { onSection(DISPLAY) }
-    SettingsRow(Icons.Filled.Memory, "机型与固件", modelName + " · 自动识别/手动选择", Pal.Cyan) { onSection(FIRMWARE) }
-    GroupTitle("记录与帮助")
-    SettingsRow(Icons.AutoMirrored.Filled.ListAlt, "通联日志记录", "$logCount 条通联", Pal.Green, onLog)
-    SettingsRow(Icons.Filled.SystemUpdate, "检查更新", "macOS 版通过替换应用包更新", Pal.Cyan) { onSection(UPDATE) }
-    SettingsRow(Icons.Filled.Info, "关于作者与免责声明", "版本、作者、许可证和安全说明", Pal.Muted) { onSection(ABOUT) }
-    GroupTitle("账户")
-    SettingsRow(Icons.AutoMirrored.Filled.Logout, "退出登录并清除密码", "软关机、后台运行不会清除保存的密码", Pal.Red, onExit)
+private fun SettingsNavLabel(text: String) {
+    uk.hamdigital.ui.Text(text, color = Pal.Dim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, modifier = Modifier.padding(start = 12.dp, top = 2.dp, bottom = 6.dp))
 }
 
 @Composable
@@ -608,32 +624,6 @@ private fun AboutSection() {
 @Composable
 internal fun GroupTitle(text: String) {
     uk.hamdigital.ui.Text(text, color = Pal.Muted, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 0.4.sp, modifier = Modifier.padding(top = 14.dp, bottom = 5.dp, start = 4.dp))
-}
-
-@Composable
-private fun SettingsRow(icon: ImageVector, title: String, subtitle: String, accent: Color, action: () -> Unit) {
-    ArchPressable(action, Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(ArchPanelShape)
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.075f), Color.White.copy(alpha = 0.035f))))
-                .border(1.dp, Pal.Separator, ArchPanelShape)
-                .heightIn(min = 62.dp)
-                .padding(horizontal = 11.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp)) }
-            Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                uk.hamdigital.ui.Text(title, color = Pal.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                uk.hamdigital.ui.Text(subtitle, color = Pal.Muted, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
-            }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Pal.Dim, modifier = Modifier.size(18.dp))
-        }
-    }
 }
 
 @Composable

@@ -6,6 +6,7 @@
 package uk.hamdigital.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.CircleShape
@@ -47,57 +48,46 @@ fun wfColour(v: Float): Color {
 
 private val WF_ARGB = IntArray(256) { val c = wfColour(it / 255f); (0xFF shl 24) or ((c.red * 255).toInt() shl 16) or ((c.green * 255).toInt() shl 8) or (c.blue * 255).toInt() } // the colours, as pixels
 
-/** A page's frame: an iOS-style compact navigation bar, with optional UTC/BJT only on the main console. */
+/** Desktop page frame: title + optional subtitle and right-aligned actions, then the page content. */
 @Composable
 fun ModeFrame(
     title: String,
     onBack: () -> Unit,
-    showBack: Boolean = true,
+    showBack: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     titleBadge: String? = null,
+    subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0A0D13), Pal.Bg, Color(0xFF020305))))
-    ) {
+    Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 2.dp),
+            Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 20.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showBack) {
-                ArchPressable(onClick = onBack, modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = Pal.Text2, modifier = Modifier.size(21.dp))
+                ArchPressable(onClick = onBack, modifier = Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = Pal.Text2, modifier = Modifier.size(18.dp))
                     }
                 }
-            } else Spacer(Modifier.width(2.dp))
-            val titleText = buildAnnotatedString {
-                withStyle(SpanStyle(
-                    color = if (title.startsWith("ARCH-ICOM")) Pal.Text else Pal.Text2,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = if (title.startsWith("ARCH-ICOM")) 18.sp else 21.sp,
-                )) { append(title) }
-                if (!titleBadge.isNullOrBlank()) {
-                    withStyle(SpanStyle(color = Pal.Cyan, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)) {
-                        append(" · ")
-                        append(titleBadge)
+                Spacer(Modifier.width(10.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    uk.hamdigital.ui.Text(title, color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 21.sp, letterSpacing = (-0.2).sp, maxLines = 1)
+                    if (!titleBadge.isNullOrBlank()) {
+                        Box(Modifier.clip(ArchPillShape).background(Pal.Accent.copy(alpha = 0.14f)).border(1.dp, Pal.Accent.copy(alpha = 0.30f), ArchPillShape).padding(horizontal = 9.dp, vertical = 3.dp)) {
+                            uk.hamdigital.ui.Text(titleBadge, color = Pal.Cyan, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace, maxLines = 1)
+                        }
                     }
+                }
+                if (!subtitle.isNullOrBlank()) {
+                    uk.hamdigital.ui.Text(subtitle, color = Pal.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp), maxLines = 1)
                 }
             }
-            Text(
-                titleText,
-                fontFamily = OrbitronFamily,
-                letterSpacing = (-0.3).sp,
-                lineHeight = 22.sp,
-                maxLines = 1,
-                softWrap = false,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(start = if (showBack) 10.dp else 2.dp),
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { actions() }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
         }
-        Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp).padding(top = 2.dp), content = content)
+        Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 26.dp)) { content() }
     }
 }
 

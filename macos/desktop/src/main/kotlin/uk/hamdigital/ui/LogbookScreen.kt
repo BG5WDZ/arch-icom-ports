@@ -9,6 +9,8 @@
 package uk.hamdigital.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -24,6 +26,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -88,43 +92,98 @@ fun LogbookScreen(vm: MainViewModel) {
             note = if (added + dupes == 0) "No contacts found in that file (is it an ADIF .adi file?)" else "Imported ${plural(added, "contact")}" + if (dupes > 0) " ($dupes already in the log, skipped)" else ""
         } catch (e: Exception) { note = "Could not import: ${e.message}" }
     }
-    ModeFrame("Logbook", { vm.back() }, actions = {
-        TextButton({ editing = newQso("", s); isNew = true }) { uk.hamdigital.ui.Text("Add", color = Pal.Text2) }
-        Box {
-            IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "Logbook menu", tint = Pal.Text2) }
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ uk.hamdigital.ui.Text("Save to a file (ADIF)") }, enabled = all.isNotEmpty(), onClick = { menu = false; saveLogToFile() })
-                DropdownMenuItem({ uk.hamdigital.ui.Text("Import an ADIF file") }, onClick = { menu = false; importLogFromFile() })
-                DropdownMenuItem({ uk.hamdigital.ui.Text("Delete all contacts", color = Pal.Red) }, enabled = all.isNotEmpty(), onClick = { menu = false; askAll = true })
+    ModeFrame(
+        title = "通信日志",
+        onBack = { vm.back() },
+        showBack = false,
+        subtitle = "ADIF 通联记录 · 点击条目编辑",
+        actions = {
+            ArchPressable({ editing = newQso("", s); isNew = true }, Modifier.height(32.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.clip(ArchPillShape).background(Pal.Accent.copy(alpha = 0.18f))
+                        .border(1.dp, Pal.Accent.copy(alpha = 0.40f), ArchPillShape)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) { uk.hamdigital.ui.Text("+ 新建通联", color = Pal.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
             }
-        }
-    }) {
-        if (err.isNotEmpty()) uk.hamdigital.ui.Text(err, color = Pal.Red, fontSize = 13.sp)
-        if (note.isNotEmpty()) uk.hamdigital.ui.Text(note, color = Pal.Green, fontSize = 13.sp, modifier = Modifier.clickable { note = "" })
-        CompactField(query, { query = it }, "Search: call, country, locator, name, QTH, comment", Modifier.fillMaxWidth().padding(top = 4.dp),
-            trailing = if (query.isNotEmpty()) ({ TextButton({ query = "" }) { uk.hamdigital.ui.Text("Clear", color = Pal.Text2) } }) else null)
-        val bands = remember(all) { all.map { it.bandName }.filter { it.isNotEmpty() }.distinct().sortedBy { Logbook.BANDS.indexOf(it) } } // bands in the log
-        val modes = remember(all) { all.map { it.mode }.filter { it.isNotEmpty() }.distinct().sorted() } // modes in the log
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            SmallChip("All bands", bandSel.isEmpty()) { bandSel = "" }
-            bands.forEach { b -> SmallChip(b, bandSel == b) { bandSel = if (bandSel == b) "" else b } }
-        }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            SmallChip("All modes", modeSel.isEmpty()) { modeSel = "" }
-            modes.forEach { m -> SmallChip(m, modeSel == m) { modeSel = if (modeSel == m) "" else m } }
-        }
-        val grids = shown.mapNotNull { c -> c.grid.take(4).uppercase().takeIf { it.length == 4 } }.distinct().size // locator squares
-        val countries = shown.map { it.countryName }.filter { it.isNotEmpty() }.distinct().size // countries (DXCC entities)
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-            uk.hamdigital.ui.Text("${shown.size} contact${if (shown.size == 1) "" else "s"}" + (if (shown.size != all.size) " of ${all.size}" else "") +
-                "  •  ${plural(shown.map { it.call }.distinct().size, "station")}  •  ${plural(countries, "country", "countries")}  •  ${plural(grids, "square")}  •  " +
-                plural(shown.map { it.bandName }.filter { it.isNotEmpty() }.distinct().size, "band"), color = Pal.Text2, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        }
-        LazyColumn(Modifier.fillMaxSize()) {
-            items(shown, key = { it.id }) { c -> QsoRow(c, s.locator) { editing = c; isNew = false } } // tap: change it
-            if (shown.isEmpty()) item {
-                uk.hamdigital.ui.Text(if (all.isEmpty()) "No contacts yet. Use Add here to create a contact, or import an ADIF log from another program." else "No contacts match.",
-                    color = Pal.Dim, fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.padding(8.dp))
+            Box {
+                IconButton({ menu = true }, Modifier.size(34.dp)) { Icon(Icons.Filled.MoreVert, "Logbook menu", tint = Pal.Text2, modifier = Modifier.size(20.dp)) }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ uk.hamdigital.ui.Text("Save to a file (ADIF)") }, enabled = all.isNotEmpty(), onClick = { menu = false; saveLogToFile() })
+                    DropdownMenuItem({ uk.hamdigital.ui.Text("Import an ADIF file") }, onClick = { menu = false; importLogFromFile() })
+                    DropdownMenuItem({ uk.hamdigital.ui.Text("Delete all contacts", color = Pal.Red) }, enabled = all.isNotEmpty(), onClick = { menu = false; askAll = true })
+                }
+            }
+        },
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 1000.dp).fillMaxWidth().fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (err.isNotEmpty()) {
+                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Pal.Red.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        uk.hamdigital.ui.Text(err, color = Pal.Red, fontSize = 12.sp)
+                    }
+                }
+                if (note.isNotEmpty()) {
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Pal.Green.copy(alpha = 0.10f)).clickable { note = "" }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    ) { uk.hamdigital.ui.Text(note, color = Pal.Green, fontSize = 12.sp) }
+                }
+                val bands = remember(all) { all.map { it.bandName }.filter { it.isNotEmpty() }.distinct().sortedBy { Logbook.BANDS.indexOf(it) } }
+                val modes = remember(all) { all.map { it.mode }.filter { it.isNotEmpty() }.distinct().sorted() }
+                val grids = shown.mapNotNull { c -> c.grid.take(4).uppercase().takeIf { it.length == 4 } }.distinct().size
+                val countries = shown.map { it.countryName }.filter { it.isNotEmpty() }.distinct().size
+
+                ArchCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+                    Column(Modifier.fillMaxWidth()) {
+                        CompactField(
+                            query, { query = it }, "Search: call, country, locator, name, QTH, comment",
+                            Modifier.fillMaxWidth(),
+                            trailing = if (query.isNotEmpty()) ({ TextButton({ query = "" }) { uk.hamdigital.ui.Text("Clear", color = Pal.Text2, fontSize = 11.sp) } }) else null,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SmallChip("All bands", bandSel.isEmpty()) { bandSel = "" }
+                            bands.forEach { b -> SmallChip(b, bandSel == b) { bandSel = if (bandSel == b) "" else b } }
+                        }
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SmallChip("All modes", modeSel.isEmpty()) { modeSel = "" }
+                            modes.forEach { m -> SmallChip(m, modeSel == m) { modeSel = if (modeSel == m) "" else m } }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            uk.hamdigital.ui.Text(
+                                "${shown.size} contact${if (shown.size == 1) "" else "s"}" + (if (shown.size != all.size) " of ${all.size}" else "") +
+                                    "  •  ${plural(shown.map { it.call }.distinct().size, "station")}  •  ${plural(countries, "country", "countries")}  •  ${plural(grids, "square")}  •  " +
+                                    plural(shown.map { it.bandName }.filter { it.isNotEmpty() }.distinct().size, "band"),
+                                color = Pal.Muted, fontSize = 11.sp, modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                ArchCard(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+                    Column(Modifier.fillMaxSize()) {
+                        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            uk.hamdigital.ui.Text("时间 (UTC)", color = Pal.Dim, fontSize = 10.sp, modifier = Modifier.width(128.dp))
+                            uk.hamdigital.ui.Text("呼号 / 国家", color = Pal.Dim, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                            uk.hamdigital.ui.Text("波段 / 模式", color = Pal.Dim, fontSize = 10.sp)
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
+                        if (shown.isEmpty()) {
+                            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                                uk.hamdigital.ui.Text(
+                                    if (all.isEmpty()) "No contacts yet. Use Add here to create a contact, or import an ADIF log from another program." else "No contacts match.",
+                                    color = Pal.Dim, fontSize = 12.sp, lineHeight = 17.sp,
+                                )
+                            }
+                        } else {
+                            LazyColumn(Modifier.fillMaxSize().padding(top = 2.dp)) {
+                                items(shown, key = { it.id }) { c -> QsoRow(c, s.locator) { editing = c; isNew = false } }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -138,21 +197,21 @@ fun LogbookScreen(vm: MainViewModel) {
 /** One contact in the list: time, call, country, band and mode; reports, locator, distance, name and comment under it. */
 @Composable
 private fun QsoRow(c: Qso, myGrid: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp)) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            uk.hamdigital.ui.Text(SHOWN.format(Instant.ofEpochMilli(c.startMs)), color = Pal.Text2, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(128.dp))
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { // call, country
-                uk.hamdigital.ui.Text(c.call, color = Pal.Cyan, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
-                uk.hamdigital.ui.Text("  ${c.countryName}", color = Pal.Text2, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            uk.hamdigital.ui.Text(SHOWN.format(Instant.ofEpochMilli(c.startMs)), color = Pal.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(128.dp))
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                uk.hamdigital.ui.Text(c.call, color = Pal.Cyan, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
+                uk.hamdigital.ui.Text("  ${c.countryName}", color = Pal.Text2, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            uk.hamdigital.ui.Text("${c.bandName}  ${c.mode}".trim(), color = Pal.Text, fontSize = 13.sp)
+            uk.hamdigital.ui.Text("${c.bandName}  ${c.mode}".trim(), color = Pal.Text2, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         }
-        val km = if (c.grid.isNotEmpty() && myGrid.isNotEmpty()) Locator.km(myGrid, c.grid) else null // distance
+        val km = if (c.grid.isNotEmpty() && myGrid.isNotEmpty()) Locator.km(myGrid, c.grid) else null
         val parts = listOfNotNull(
             if (c.rstSent.isNotEmpty() || c.rstRcvd.isNotEmpty()) "Sent ${c.rstSent.ifEmpty { "-" }}  Rcvd ${c.rstRcvd.ifEmpty { "-" }}" else null,
             c.grid.ifEmpty { null }, km?.let { "$it km" }, c.name.ifEmpty { null }, c.qth.ifEmpty { null }, c.comment.ifEmpty { null })
-        if (parts.isNotEmpty()) uk.hamdigital.ui.Text(parts.joinToString("  •  "), color = Pal.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 128.dp))
-        Spacer(Modifier.fillMaxWidth().padding(top = 6.dp).height(1.dp).background(Pal.Tert))
+        if (parts.isNotEmpty()) uk.hamdigital.ui.Text(parts.joinToString("  •  "), color = Pal.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 128.dp, top = 2.dp))
+        Spacer(Modifier.fillMaxWidth().padding(top = 8.dp).height(1.dp).background(Color.White.copy(alpha = 0.055f)))
     }
 }
 

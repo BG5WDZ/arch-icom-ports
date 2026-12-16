@@ -107,7 +107,7 @@ fun main() {
     }
 
     application {
-        val state = rememberWindowState(width = 1280.dp, height = 860.dp)
+        val state = rememberWindowState(width = 1360.dp, height = 880.dp)
         Window(
             onCloseRequest = {
                 // Stop transmitting, log out of the radio session and release audio before exiting.
@@ -130,7 +130,7 @@ fun main() {
             title = "ARCH-ICOM",
         ) {
             LaunchedEffect(Unit) {
-                window.minimumSize = Dimension(760, 560)
+                window.minimumSize = Dimension(1100, 700)
                 window.setLocationRelativeTo(null)
             }
             HamDigitalTheme {

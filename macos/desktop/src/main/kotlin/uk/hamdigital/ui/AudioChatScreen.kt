@@ -97,79 +97,96 @@ fun AudioChatScreen(vm: MainViewModel) {
     DisposableEffect(Unit) { onDispose { AudioChatPlayer.stop() } }
     LaunchedEffect(rows.size) { if (rows.isNotEmpty()) listState.animateScrollToItem(rows.lastIndex) }
 
-    ModeFrame("语音记录", { vm.back() }) {
-        ArchCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
-            Column {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                        uk.hamdigital.ui.Text("自动录制电台语音", color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        uk.hamdigital.ui.Text("收到电台音频时自动分段保存（每段最长 30 秒，16 kHz WAV）", color = Pal.Muted, fontSize = 10.sp, lineHeight = 14.sp)
+    ModeFrame(
+        title = "语音记录",
+        onBack = { vm.back() },
+        showBack = false,
+        subtitle = "自动录制电台接收音频 · 点击气泡回放",
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 860.dp).fillMaxWidth().fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ArchCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
+                    Column {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Pal.Accent.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Filled.GraphicEq, null, tint = Pal.Cyan, modifier = Modifier.size(20.dp)) }
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                uk.hamdigital.ui.Text("自动录制电台语音", color = Pal.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                uk.hamdigital.ui.Text("收到电台音频时自动分段保存（每段最长 30 秒，16 kHz WAV）", color = Pal.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
+                            }
+                            Switch(
+                                checked = s.audioChatEnabled,
+                                onCheckedChange = { enabled -> vm.updateSettings { it.copy(audioChatEnabled = enabled) } },
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ChatStatChip("共 ${clips.size} 条", Pal.Text2)
+                            ChatStatChip("%.1f MB".format(Locale.ROOT, totalMb), Pal.Text2)
+                            when {
+                                recording -> ChatStatChip("● 正在录音…", Pal.Green)
+                                playingId != null -> ChatStatChip("正在播放", Pal.Cyan)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            uk.hamdigital.ui.Text("左键播放 / 停止 · 右键删除", color = Pal.Dim, fontSize = 10.sp, maxLines = 1)
+                        }
                     }
-                    Switch(
-                        checked = s.audioChatEnabled,
-                        onCheckedChange = { enabled -> vm.updateSettings { it.copy(audioChatEnabled = enabled) } },
-                    )
                 }
-                Spacer(Modifier.height(6.dp))
-                val status = when {
-                    recording -> " · 正在录音…"
-                    playingId != null -> " · 正在播放"
-                    else -> ""
+                if (playerError.isNotBlank()) {
+                    uk.hamdigital.ui.Text(playerError, color = Pal.Red, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
                 }
-                uk.hamdigital.ui.Text(
-                    "共 ${clips.size} 条 · %.1f MB".format(Locale.ROOT, totalMb) + status,
-                    color = if (recording) Pal.Green else Pal.Muted,
-                    fontSize = 11.sp,
-                )
-                uk.hamdigital.ui.Text("左键点击气泡播放 / 停止，右键点击气泡删除。离开本页面后自动录制仍会继续。", color = Pal.Dim, fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
-            }
-        }
-        if (playerError.isNotBlank()) {
-            uk.hamdigital.ui.Text(playerError, color = Pal.Red, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp, start = 4.dp))
-        }
-        if (rows.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = Pal.Dim, modifier = Modifier.size(40.dp))
-                    Spacer(Modifier.height(8.dp))
-                    uk.hamdigital.ui.Text("还没有语音记录", color = Pal.Text2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    uk.hamdigital.ui.Text(
-                        if (s.audioChatEnabled) "连接电台并接收音频后，新的语音会自动出现在这里。"
-                        else "自动录制已关闭；打开上方开关即可自动记录电台语音。",
-                        color = Pal.Muted, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
-        } else {
-            LazyColumn(
-                Modifier.fillMaxSize().padding(top = 4.dp),
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                contentPadding = PaddingValues(bottom = 14.dp),
-            ) {
-                items(rows, key = { row ->
-                    when (row) {
-                        is ChatRow.Day -> "day-${row.key}"
-                        is ChatRow.Bubble -> "clip-${row.clip.id}"
-                    }
-                }) { row ->
-                    when (row) {
-                        is ChatRow.Day -> Box(Modifier.fillMaxWidth().padding(vertical = 7.dp), contentAlignment = Alignment.Center) {
-                            Box(Modifier.clip(ArchPillShape).background(Color.White.copy(alpha = 0.05f)).padding(horizontal = 9.dp, vertical = 3.dp)) {
-                                uk.hamdigital.ui.Text(row.label, color = Pal.Muted, fontSize = 10.sp)
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    if (rows.isEmpty()) {
+                        ArchCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 48.dp, horizontal = 24.dp)) {
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(
+                                    Modifier.size(54.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.05f)),
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = Pal.Dim, modifier = Modifier.size(26.dp)) }
+                                Spacer(Modifier.height(12.dp))
+                                uk.hamdigital.ui.Text("还没有语音记录", color = Pal.Text2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                uk.hamdigital.ui.Text(
+                                    if (s.audioChatEnabled) "连接电台并接收音频后，新的语音会自动出现在这里。"
+                                    else "自动录制已关闭；打开上方开关即可自动记录电台语音。",
+                                    color = Pal.Muted, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 17.sp,
+                                    modifier = Modifier.padding(top = 5.dp),
+                                )
                             }
                         }
-                        is ChatRow.Bubble -> AudioBubble(
-                            clip = row.clip,
-                            playing = playingId == row.clip.id,
-                            positionMs = positionMs,
-                            onPlay = {
-                                AudioChat.setPlayed(row.clip.id)
-                                AudioChatPlayer.toggle(row.clip, AudioChat.fileFor(row.clip))
-                            },
-                            onDelete = { pendingDelete = row.clip },
-                        )
+                    } else {
+                        LazyColumn(
+                            Modifier.fillMaxSize(),
+                            state = listState,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            contentPadding = PaddingValues(top = 2.dp, bottom = 20.dp),
+                        ) {
+                            items(rows, key = { row ->
+                                when (row) {
+                                    is ChatRow.Day -> "day-${row.key}"
+                                    is ChatRow.Bubble -> "clip-${row.clip.id}"
+                                }
+                            }) { row ->
+                                when (row) {
+                                    is ChatRow.Day -> Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.clip(ArchPillShape).background(Color.White.copy(alpha = 0.05f)).padding(horizontal = 12.dp, vertical = 4.dp)) {
+                                            uk.hamdigital.ui.Text(row.label, color = Pal.Muted, fontSize = 10.sp)
+                                        }
+                                    }
+                                    is ChatRow.Bubble -> AudioBubble(
+                                        clip = row.clip,
+                                        playing = playingId == row.clip.id,
+                                        positionMs = positionMs,
+                                        onPlay = {
+                                            AudioChat.setPlayed(row.clip.id)
+                                            AudioChatPlayer.toggle(row.clip, AudioChat.fileFor(row.clip))
+                                        },
+                                        onDelete = { pendingDelete = row.clip },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -202,10 +219,19 @@ fun AudioChatScreen(vm: MainViewModel) {
 }
 
 @Composable
+private fun ChatStatChip(text: String, color: Color) {
+    Box(
+        Modifier.clip(ArchPillShape).background(Color.White.copy(alpha = 0.05f))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), ArchPillShape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) { uk.hamdigital.ui.Text(text, color = color, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
+}
+
+@Composable
 private fun AudioBubble(clip: AudioClip, playing: Boolean, positionMs: Long, onPlay: () -> Unit, onDelete: () -> Unit) {
     val seconds = clip.durationMs.coerceAtLeast(0L) / 1000.0
     // Like WeChat voice messages: longer recordings get a wider bubble.
-    val bubbleWidth = 96.dp + 140.dp * (clip.durationMs.coerceIn(0L, 30_000L) / 30_000f)
+    val bubbleWidth = 140.dp + 180.dp * (clip.durationMs.coerceIn(0L, 30_000L) / 30_000f)
     val rightClick = Modifier.pointerInput(clip.id) {
         awaitPointerEventScope {
             while (true) {
@@ -217,67 +243,69 @@ private fun AudioBubble(clip: AudioClip, playing: Boolean, positionMs: Long, onP
             }
         }
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.size(36.dp).clip(CircleShape)
+            Modifier.size(40.dp).clip(CircleShape)
                 .background(Pal.IcomBlue.copy(alpha = 0.35f))
                 .border(1.dp, Pal.IcomBlue.copy(alpha = 0.5f), CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Filled.GraphicEq, null, tint = Pal.Cyan, modifier = Modifier.size(19.dp)) }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             val meta = buildString {
                 if (clip.freqHz > 0) { append(fmtFreq(clip.freqHz)); append(" · ") }
                 if (clip.mode.isNotBlank()) { append(clip.mode); append(" · ") }
                 append(fmtTime(clip.startedAt))
             }
-            uk.hamdigital.ui.Text(meta, color = Pal.Muted, fontSize = 9.sp, maxLines = 1, modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
-            Box(
-                Modifier.width(bubbleWidth).clip(RoundedCornerShape(14.dp))
-                    .background(if (playing) Pal.Accent.copy(alpha = 0.30f) else Pal.IcomBlue.copy(alpha = 0.28f))
-                    .border(1.dp, if (playing) Pal.Accent.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
-                    .then(rightClick)
-                    .clickable(onClick = onPlay)
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-            ) {
-                Column {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            if (playing) "停止" else "播放",
-                            tint = if (playing) Pal.Accent else Pal.Cyan,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        uk.hamdigital.ui.Text(
-                            if (seconds >= 10) "${seconds.toInt()}″" else "%.1f″".format(Locale.ROOT, seconds),
-                            color = Pal.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                            fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f),
-                        )
-                        Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = if (playing) Pal.Accent else Pal.Text2, modifier = Modifier.size(16.dp))
-                    }
-                    if (playing && clip.durationMs > 0) {
-                        Spacer(Modifier.height(4.dp))
-                        val frac = (positionMs.toFloat() / clip.durationMs).coerceIn(0f, 1f)
-                        Box(Modifier.fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(Color.White.copy(alpha = 0.15f))) {
-                            Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Pal.Accent))
+            uk.hamdigital.ui.Text(meta, color = Pal.Muted, fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.width(bubbleWidth).clip(RoundedCornerShape(16.dp))
+                        .background(if (playing) Pal.Accent.copy(alpha = 0.30f) else Pal.IcomBlue.copy(alpha = 0.26f))
+                        .border(1.dp, if (playing) Pal.Accent.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.11f), RoundedCornerShape(16.dp))
+                        .then(rightClick)
+                        .clickable(onClick = onPlay)
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                ) {
+                    Column {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                if (playing) "停止" else "播放",
+                                tint = if (playing) Pal.Accent else Pal.Cyan,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            uk.hamdigital.ui.Text(
+                                if (seconds >= 10) "${seconds.toInt()}″" else "%.1f″".format(Locale.ROOT, seconds),
+                                color = Pal.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f),
+                            )
+                            Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = if (playing) Pal.Accent else Pal.Text2, modifier = Modifier.size(16.dp))
                         }
-                    } else {
-                        // Static voice bars (like a WeChat voice message), varied per clip.
-                        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            val seed = (clip.id * 31 + clip.durationMs / 1000L).toInt()
-                            for (i in 0 until 8) {
-                                val h = (5 + ((i * 37 + seed) % 9)).dp
-                                Box(Modifier.width(2.dp).height(h).clip(RoundedCornerShape(1.dp)).background(Pal.Cyan.copy(alpha = 0.55f)))
+                        if (playing && clip.durationMs > 0) {
+                            Spacer(Modifier.height(4.dp))
+                            val frac = (positionMs.toFloat() / clip.durationMs).coerceIn(0f, 1f)
+                            Box(Modifier.fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(Color.White.copy(alpha = 0.15f))) {
+                                Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Pal.Accent))
+                            }
+                        } else {
+                            // Static voice bars (like a WeChat voice message), varied per clip.
+                            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                val seed = (clip.id * 31 + clip.durationMs / 1000L).toInt()
+                                for (i in 0 until 8) {
+                                    val h = (5 + ((i * 37 + seed) % 9)).dp
+                                    Box(Modifier.width(2.dp).height(h).clip(RoundedCornerShape(1.dp)).background(Pal.Cyan.copy(alpha = 0.55f)))
+                                }
                             }
                         }
                     }
                 }
+                if (!clip.played) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(Pal.Red))
+                }
             }
-        }
-        if (!clip.played) {
-            Spacer(Modifier.width(6.dp))
-            Box(Modifier.padding(top = 24.dp).size(7.dp).clip(CircleShape).background(Pal.Red))
         }
     }
 }
