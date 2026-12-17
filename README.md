@@ -1,3 +1,11 @@
+> **本仓库已拆分并归档（2026-12-17）**
+>
+> - **macOS 版**：https://github.com/BG5WDZ/ARCH-ICOM-macOS
+> - **Android 版**：https://github.com/BG5WDZ/ARCH-ICOM-Android
+>
+> 本项目原来把 macOS 与 Android 移植代码放在同一个仓库；现已拆分为两个独立仓库，
+> 本仓库仅保留历史提交与旧版 Release，不再继续更新。请前往对应平台的新仓库查看最新源码、说明与 Release。
+
 # ARCH-ICOM 跨平台移植版（macOS + Android）
 
 本项目是 [bg2ga/ARCH-ICOM](https://github.com/bg2ga/ARCH-ICOM)（作者 **BG2GA**，GPL-3.0）的**修改版 / 移植仓库**：
